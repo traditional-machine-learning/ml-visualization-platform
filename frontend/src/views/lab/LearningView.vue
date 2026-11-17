@@ -38,7 +38,13 @@
         </button>
       </div>
 
-      <router-link class="sidebar-practice" to="/"><span>↗</span> 前往训练中心</router-link>
+      <!-- 独立运行时跳到训练中心路由；嵌进主平台时（embedded）交给外层切换标签 -->
+      <router-link v-if="!embedded" class="sidebar-practice" to="/">
+        <span>↗</span> 前往训练中心
+      </router-link>
+      <button v-else type="button" class="sidebar-practice is-button" @click="emit('go-train')">
+        <span>↗</span> 前往训练中心
+      </button>
     </aside>
 
     <main class="lesson-main">
@@ -78,7 +84,12 @@
             <div class="example-label"><span>✳</span> 概念示例</div>
             <h3>{{ activeLesson.exampleTitle }}</h3>
             <p>{{ activeLesson.example }}</p>
-            <router-link to="/" class="example-link">前往训练中心试一试 <span>→</span></router-link>
+            <router-link v-if="!embedded" to="/" class="example-link">
+              前往训练中心试一试 <span>→</span>
+            </router-link>
+            <button v-else type="button" class="example-link is-button" @click="emit('go-train')">
+              前往训练中心试一试 <span>→</span>
+            </button>
           </section>
 
           <section class="keypoints">
@@ -262,6 +273,12 @@ import { createQuestionBank } from '@/services/questionBank'
 
 defineOptions({ name: 'LearningView' })
 
+defineProps({
+  // 嵌进主平台时没有 /learning 路由，用事件让外层切回训练中心
+  embedded: { type: Boolean, default: false }
+})
+const emit = defineEmits(['go-train'])
+
 const STORAGE_KEY = 'ml-learning-wrong-questions'
 
 const lessons = LESSONS
@@ -405,6 +422,20 @@ onMounted(() => {
 .lesson-nav { flex: 1; }.nav-group { margin: 15px 9px 7px; color: #9aa6b5; font-size: 10px; font-weight: 750; letter-spacing: .11em; text-transform: uppercase; }
 .lesson-link { width: 100%; display: flex; align-items: center; gap: 10px; padding: 9px 10px; border: 0; border-radius: 8px; background: transparent; color: #64748b; text-align: left; font-size: 12px; cursor: pointer; transition: .16s; }.lesson-link:hover { background: #f4f8f6; color: #197e5c; }.lesson-link.selected { background: #eaf6f1; color: #137a56; font-weight: 700; }
 .lesson-number { width: 20px; height: 20px; flex: 0 0 20px; display: grid; place-items: center; border: 1px solid #e4eaf0; border-radius: 6px; color: #9aa7b5; font-size: 9px; }.selected .lesson-number { border-color: #b8e4d1; background: #fff; color: #19825e; }
+.sidebar-practice.is-button,
+.example-link.is-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  padding: 0;
+  text-align: left;
+}
+
 .sidebar-practice { display: flex; align-items: center; gap: 9px; margin-top: 18px; padding: 13px 12px; border: 1px solid #d8eee4; border-radius: 9px; color: #177e5b; text-decoration: none; font-size: 12px; font-weight: 700; }.sidebar-practice span { font-size: 16px; }
 .lesson-main { min-width: 0; max-width: 1080px; width: 100%; margin: 0 auto; padding: 30px clamp(24px, 6vw, 82px) 22px; }
 .breadcrumbs { display: flex; align-items: center; gap: 10px; color: #9aa6b5; font-size: 11px; }.breadcrumbs strong { color: #526176; font-weight: 600; }
@@ -515,6 +546,20 @@ onMounted(() => {
 .lesson-link:hover { background: rgba(6, 182, 212, .07); color: #087f9c; }
 .lesson-link.selected { background: linear-gradient(110deg, rgba(6, 182, 212, .12), rgba(139, 92, 246, .08)); color: #087b98; }
 .selected .lesson-number { border-color: rgba(6, 182, 212, .24); color: #087f9c; }
+.sidebar-practice.is-button,
+.example-link.is-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  padding: 0;
+  text-align: left;
+}
+
 .sidebar-practice { border-color: rgba(6, 182, 212, .22); background: rgba(6, 182, 212, .045); color: #087f9c; }
 .eyebrow { color: #087f9c; }
 .eyebrow-dot { background: #06b6d4; box-shadow: 0 0 0 4px rgba(6, 182, 212, .1); }
@@ -527,6 +572,20 @@ onMounted(() => {
 .complete-button { background: rgba(6, 182, 212, .08); border-color: rgba(6, 182, 212, .2); color: #087f9c; }
 .next-button { border-color: #0e7490; background: linear-gradient(135deg, #0891b2, #6366f1); box-shadow: 0 5px 14px rgba(8, 145, 178, .16); }
 
-@media (max-width: 760px) { .learning-page { grid-template-columns: 1fr; }.course-sidebar { position: static; height: auto; min-height: 0; padding: 12px 14px; border-right: 0; border-bottom: 1px solid #e8edf3; }.sidebar-home { padding-bottom: 12px; }.progress-card { margin-bottom: 9px; }.lesson-nav { display: flex; gap: 5px; overflow-x: auto; padding: 5px 0; }.nav-group { display: none; }.lesson-link { width: auto; flex: 0 0 auto; white-space: nowrap; }.sidebar-practice { margin-top: 8px; }.lesson-main { padding: 22px 20px; }.lesson-heading { padding: 30px 0 23px; } }
+@media (max-width: 760px) { .learning-page { grid-template-columns: 1fr; }.course-sidebar { position: static; height: auto; min-height: 0; padding: 12px 14px; border-right: 0; border-bottom: 1px solid #e8edf3; }.sidebar-home { padding-bottom: 12px; }.progress-card { margin-bottom: 9px; }.lesson-nav { display: flex; gap: 5px; overflow-x: auto; padding: 5px 0; }.nav-group { display: none; }.lesson-link { width: auto; flex: 0 0 auto; white-space: nowrap; }.sidebar-practice.is-button,
+.example-link.is-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  padding: 0;
+  text-align: left;
+}
+
+.sidebar-practice { margin-top: 8px; }.lesson-main { padding: 22px 20px; }.lesson-heading { padding: 30px 0 23px; } }
 </style>
 
