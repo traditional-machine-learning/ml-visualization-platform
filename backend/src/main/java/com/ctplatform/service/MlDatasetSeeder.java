@@ -12,6 +12,8 @@ import org.springframework.boot.ApplicationRunner;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
 
+import javax.sql.DataSource;
+
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
@@ -36,23 +38,60 @@ public class MlDatasetSeeder implements ApplicationRunner {
     private MlDatasetMapper datasetMapper;
 
     @Autowired
+    private DataSource dataSource;
+
+    @Autowired
     private ObjectMapper objectMapper;
 
     @Override
     public void run(ApplicationArguments args) {
+        // 先确认表在不在：缺表是最常见的失败原因，直接说清楚比抛 NPE 有用
         try {
-            seedIris();
-            seedBoston();
-            seedMakeClassification();
-            seedMakeBlobs();
-            removeLegacy("classification_2d");
-            removeLegacy("blobs_3c");
-            removeLegacy("iris_2d");
-            removeLegacy("iris_full");
-            removeLegacy("regression_synthetic");
+            datasetMapper.selectCount(null);
         } catch (Exception e) {
-            log.warn("机器学习数据集初始化失败（可能是尚未执行 schema.sql）：{}", e.getMessage());
+            log.error("机器学习模块的表不存在或无法访问（{}），当前连接：{}。"
+                    + "请对该数据库执行 backend/src/main/resources/schema.sql 后重启。",
+                    e.getClass().getSimpleName(), describeDataSource(), e);
+            return;
         }
+
+        // 每个数据集独立初始化，某个失败不影响其它的
+        seedStep("iris", this::seedIris);
+        seedStep("boston_housing", this::seedBoston);
+        seedStep("make_classification", this::seedMakeClassification);
+        seedStep("make_blobs", this::seedMakeBlobs);
+        for (String code : new String[]{"classification_2d", "blobs_3c", "iris_2d", "iris_full", "regression_synthetic"}) {
+            try {
+                removeLegacy(code);
+            } catch (Exception e) {
+                log.warn("清理历史数据集 {} 失败：{}", code, e.toString(), e);
+            }
+        }
+    }
+
+    /** 打印当前连的是哪个库（不含账号密码），排错时最有用 */
+    private String describeDataSource() {
+        try (var connection = dataSource.getConnection()) {
+            String url = connection.getMetaData().getURL();
+            String user = connection.getMetaData().getUserName();
+            return url + "（用户 " + user + "）";
+        } catch (Exception e) {
+            return "无法获取（" + e.getClass().getSimpleName() + "）";
+        }
+    }
+
+    private void seedStep(String label, SeedAction action) {
+        try {
+            action.run();
+        } catch (Exception e) {
+            // 打印异常类名 + 完整堆栈，避免只看到 "null"
+            log.error("数据集 {} 初始化失败：{}", label, e.toString(), e);
+        }
+    }
+
+    @FunctionalInterface
+    private interface SeedAction {
+        void run() throws Exception;
     }
 
     /** UCI 鸢尾花完整四维特征（原项目同名数据集） */
