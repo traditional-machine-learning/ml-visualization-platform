@@ -158,10 +158,10 @@
           <div class="eyebrow"><span class="eyebrow-dot"></span>章节知识检查</div>
           <h1>理论考核</h1>
           <p>
-            题目覆盖理论课程各章节与知识点，每题 20 分，满分 100 分。提交后会显示得分，并为答错的题目提供解析、自动加入错题集。
+            题目覆盖理论课程各章节与知识点，按本轮答对比例折算为百分制得分。提交后会显示得分，并为答错的题目提供解析、自动加入错题集。
           </p>
           <div class="exam-meta">
-            <span>每次 5 道单选题</span><span>◷ 不限时</span><span>满分 100 分</span>
+            <span>本轮 {{ quizQuestionCount }} 道单选题</span><span>◷ 不限时</span><span>满分 100 分</span>
           </div>
         </section>
 
@@ -176,7 +176,7 @@
             }"
           >
             <div class="question-meta">
-              <span>第 {{ index + 1 }} 题</span><span>{{ lessonTitle(question.lessonId) }}</span><span>20 分</span>
+              <span>第 {{ index + 1 }} 题</span><span>{{ lessonTitle(question.lessonId) }}</span><span v-if="quizQuestionCount === 5">20 分</span>
             </div>
             <h2>{{ question.question }}</h2>
             <div class="knowledge-point">对应课程知识点：{{ question.knowledgePoint }}</div>
@@ -215,7 +215,7 @@
           <div>
             <span>本次得分</span>
             <strong>{{ quizScore }}<small> / 100</small></strong>
-            <p>答对 {{ (quizScore || 0) / 20 }} 题 · 错题已保存，可随时在错题集中复习</p>
+            <p>答对 {{ quizCorrectCount }} / {{ quizQuestionCount }} 题 · 错题已保存，可随时在错题集中复习</p>
           </div>
           <div class="score-actions">
             <button class="complete-button" type="button" @click="openLessons">返回理论课程</button>
@@ -224,8 +224,8 @@
         </section>
 
         <div v-if="!quizSubmitted" class="quiz-actions">
-          <span>已完成 {{ answeredCount }} / 5 题</span>
-          <button class="next-button" type="button" :disabled="answeredCount !== 5" @click="submitQuiz">提交考核</button>
+          <span>已完成 {{ answeredCount }} / {{ quizQuestionCount }} 题</span>
+          <button class="next-button" type="button" :disabled="!canSubmitQuiz" @click="submitQuiz">提交考核</button>
         </div>
       </template>
 
@@ -293,15 +293,23 @@ const lessonCheckSubmitted = ref(false)
 const currentQuizQuestions = ref([])
 const quizAnswers = ref({})
 const quizSubmitted = ref(false)
-const quizScore = ref(null)
 const wrongQuestionIds = ref([])
 
 const activeIndex = computed(() => Math.max(0, lessons.findIndex(item => item.id === activeId.value)))
 const activeLesson = computed(() => lessons[activeIndex.value] || lessons[0])
 const progress = computed(() => Math.round((completed.value.size / lessons.length) * 100))
-const questionCount = computed(() => questionBank.length)
+const quizQuestionCount = computed(() => currentQuizQuestions.value.length)
 const answeredCount = computed(() =>
   currentQuizQuestions.value.filter(question => quizAnswers.value[question.id] !== undefined).length
+)
+const canSubmitQuiz = computed(() =>
+  !quizSubmitted.value && quizQuestionCount.value > 0 && answeredCount.value === quizQuestionCount.value
+)
+const quizCorrectCount = computed(() =>
+  currentQuizQuestions.value.filter(question => quizAnswers.value[question.id] === question.answerIndex).length
+)
+const quizScore = computed(() =>
+  quizQuestionCount.value > 0 ? Math.round((quizCorrectCount.value / quizQuestionCount.value) * 100) : 0
 )
 const wrongQuestions = computed(() =>
   questionBank.filter(question => wrongQuestionIds.value.includes(question.id))
@@ -359,7 +367,6 @@ function startQuiz(fromWrongbook = false) {
   currentQuizQuestions.value = shuffled.slice(0, Math.min(5, shuffled.length))
   quizAnswers.value = {}
   quizSubmitted.value = false
-  quizScore.value = null
   view.value = 'quiz'
   window.scrollTo({ top: 0, behavior: 'smooth' })
 }
@@ -372,14 +379,13 @@ function chooseOption(questionId, optionIndex) {
 }
 
 function submitQuiz() {
-  if (answeredCount.value !== currentQuizQuestions.value.length) {
+  if (!canSubmitQuiz.value) {
     return
   }
   quizSubmitted.value = true
   const wrong = currentQuizQuestions.value.filter(
     question => quizAnswers.value[question.id] !== question.answerIndex
   )
-  quizScore.value = (currentQuizQuestions.value.length - wrong.length) * 20
 
   const ids = new Set(wrongQuestionIds.value)
   wrong.forEach(question => ids.add(question.id))
